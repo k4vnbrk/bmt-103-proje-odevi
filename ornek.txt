@@ -1,0 +1,138 @@
+
+
+/**
+ * @file main.c
+ * @brief Bölüm ortalamasının altında kalan öğrencileri tespit eden otomasyon.
+ * @details ogrenci.txt dosyasından verileri okur, struct dizisinde saklar,
+ *          pointer kullanarak ortalamaları hesaplar ve tekrar.txt dosyasına yazar.
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+
+// Sabit tanımlamaları (Ön işlemci makroları)
+#define MAX_OGRENCI 100 // Maksimum öğrenci kapasitesi
+#define MAX_KARAKTER 21 // 20 karakter + 1 null sonlandırıcı ('\0')
+#define DERS_SAYISI 3   // Dönemde açılan ders sayısı
+
+// Öğrenci bilgilerini tutan yapı (Struct)
+typedef struct {
+  char ad[MAX_KARAKTER];
+  char soyad[MAX_KARAKTER];
+  float notlar[DERS_SAYISI]; // 3 dersin notunu tutan dizi (Array)
+  float ortalama;
+} Ogrenci;
+
+// Fonksiyon Prototipleri (Pointer parametreleri ile)
+int verileriOku(const char *dosyaAdi, Ogrenci *ogrDizisi);
+float ortalamalariHesapla(Ogrenci *ogrDizisi, int ogrenciSayisi);
+void tekrarEdenleriYaz(const char *dosyaAdi, const Ogrenci *ogrDizisi,
+                       int ogrenciSayisi, float bolumOrtalamasi);
+
+int main() {
+  // Maksimum 100 öğrenci kapasiteli struct dizisi (Array)
+  Ogrenci ogrenciler[MAX_OGRENCI];
+  int ogrenciSayisi = 0;
+  float bolumOrtalamasi = 0.0f;
+
+  // 1. Adım: ogrenci.txt dosyasından verileri oku
+  ogrenciSayisi = verileriOku("ogrenci.txt", ogrenciler);
+
+  // Dosyada öğrenci yoksa veya dosya açılamadıysa programı sonlandır
+  if (ogrenciSayisi <= 0) {
+    printf("Islem yapilacak ogrenci verisi bulunamadi!\n");
+    return 1;
+  }
+
+  // 2. Adım: Öğrenci ortalamalarını ve genel bölüm ortalamasını hesapla
+  bolumOrtalamasi = ortalamalariHesapla(ogrenciler, ogrenciSayisi);
+
+  // 3. Adım: Ortalamanın altında kalanları tekrar.txt dosyasına yaz
+  tekrarEdenleriYaz("tekrar.txt", ogrenciler, ogrenciSayisi, bolumOrtalamasi);
+
+  // Kullanıcıya konsol üzerinden bilgilendirme yap
+  printf("Islem basariyla tamamlandi.\n");
+  printf("Toplam Ogrenci Sayisi : %d\n", ogrenciSayisi);
+  printf("Bolum Ortalamasi      : %.3f\n", bolumOrtalamasi);
+  printf("Sonuclar 'tekrar.txt' dosyasina kaydedildi.\n");
+
+  return 0;
+}
+
+/**
+ * @brief Dosyadan öğrenci ad, soyad ve 3 ders notunu okur.
+ * @param dosyaAdi Okunacak dosyanın adı
+ * @param ogrDizisi Öğrenci struct dizisinin başlangıç adresi (Pointer)
+ * @return Okunan toplam öğrenci sayısı
+ */
+int verileriOku(const char *dosyaAdi, Ogrenci *ogrDizisi) {
+  FILE *dosya = fopen(dosyaAdi, "r");
+  if (dosya == NULL) {
+    perror("Hata: ogrenci.txt dosyasi acilamadi");
+    return -1;
+  }
+
+  int sayac = 0;
+  // Pointer aritmetiği kullanarak dizi elemanlarına erişim: (ogrDizisi + sayac)
+  while (sayac < MAX_OGRENCI &&
+         fscanf(dosya, "%20s %20s %f %f %f", (ogrDizisi + sayac)->ad,
+                (ogrDizisi + sayac)->soyad, &(ogrDizisi + sayac)->notlar[0],
+                &(ogrDizisi + sayac)->notlar[1],
+                &(ogrDizisi + sayac)->notlar[2]) == 5) {
+    sayac++;
+  }
+
+  fclose(dosya); // Dosyayı güvenli bir şekilde kapat
+  return sayac;
+}
+
+/**
+ * @brief Her öğrencinin bireysel ortalamasını ve bölüm ortalamasını hesaplar.
+ * @param ogrDizisi Öğrenci dizisi pointer'ı
+ * @param ogrenciSayisi Dizideki aktif öğrenci sayısı
+ * @return Hesaplanan genel bölüm ortalaması
+ */
+float ortalamalariHesapla(Ogrenci *ogrDizisi, int ogrenciSayisi) {
+  float genelToplam = 0.0f;
+  Ogrenci *ptr = ogrDizisi; // Diziyi gezmek için yardımcı pointer
+
+  for (int i = 0; i < ogrenciSayisi; i++, ptr++) {
+    float dersToplami = 0.0f;
+    for (int j = 0; j < DERS_SAYISI; j++) {
+      dersToplami += ptr->notlar[j];
+    }
+    // Öğrencinin ortalamasını struct içindeki alana kaydet
+    ptr->ortalama = dersToplami / DERS_SAYISI;
+    genelToplam += ptr->ortalama;
+  }
+
+  return genelToplam / ogrenciSayisi;
+}
+
+/**
+ * @brief Bölüm ortalamasının altında kalan öğrencileri hedef dosyaya yazar.
+ * @param dosyaAdi Yazılacak dosyanın adı
+ * @param ogrDizisi Öğrenci dizisi pointer'ı
+ * @param ogrenciSayisi Toplam öğrenci sayısı
+ * @param bolumOrtalamasi Karşılaştırma için baz alınacak bölüm ortalaması
+ */
+void tekrarEdenleriYaz(const char *dosyaAdi, const Ogrenci *ogrDizisi,
+                       int ogrenciSayisi, float bolumOrtalamasi) {
+  FILE *dosya = fopen(dosyaAdi, "w");
+  if (dosya == NULL) {
+    perror("Hata: tekrar.txt dosyasi olusturulamadi");
+    return;
+  }
+
+  const Ogrenci *ptr = ogrDizisi;
+  for (int i = 0; i < ogrenciSayisi; i++, ptr++) {
+    // Ortalaması bölüm ortalamasının altında kalanları kontrol et
+    if (ptr->ortalama < bolumOrtalamasi) {
+      // Görseldeki çıktı formatına uygun olarak virgülden sonra 3 basamak
+      // (%.3f) yazdır
+      fprintf(dosya, "%s %s\n%.3f\n", ptr->ad, ptr->soyad, ptr->ortalama);
+    }
+  }
+
+  fclose(dosya);
+}
